@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="BL_DiagramIA.Shared/BL_DiagramIA.Shared.csproj" />
+  <Project Path="BL_DiagramIA/BL_DiagramIA.Client/BL_DiagramIA.Client.csproj" />
+  <Project Path="BL_DiagramIA/BL_DiagramIA/BL_DiagramIA.csproj" />
+</Solution>
