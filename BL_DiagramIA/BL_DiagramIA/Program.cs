@@ -1,5 +1,7 @@
 using BL_DiagramIA.Client.Pages;
 using BL_DiagramIA.Components;
+using BL_DiagramIA.Services;
+using BL_DiagramIA.Shared.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -7,6 +9,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents()
     .AddInteractiveWebAssemblyComponents();
+
+builder.Services.AddControllers();
+builder.Services.AddHttpClient();
+builder.Services.AddScoped<IDiagramService, ServerDiagramService>();
+
 
 var app = builder.Build();
 
@@ -25,6 +32,8 @@ app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages:
 app.UseHttpsRedirection();
 
 app.UseAntiforgery();
+
+app.MapControllers();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

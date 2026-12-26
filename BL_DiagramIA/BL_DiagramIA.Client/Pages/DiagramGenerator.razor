@@ -1,0 +1,173 @@
+﻿@page "/"
+@page "/diagram-generator"
+@using BL_DiagramIA.Shared.DTOs
+@using BL_DiagramIA.Shared.Interfaces
+@inject HttpClient Http
+@inject IDiagramService DiagramService
+@inject IJSRuntime JS
+@rendermode @(new InteractiveAutoRenderMode(prerender: false))
+
+<div class="container-fluid mt-4">
+    <h2 class="mb-4">Architecte IA - Text to Diagram</h2>
+
+    <div class="row g-4">
+        <!-- Colonne Gauche : Contrôles et Code -->
+        <div class="col-md-5">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Type de diagramme</label>
+                        <select class="form-select" @bind="request.DiagramType">
+                            <option value="flowchart">Flux / Processus (Flowchart)</option>
+                            <option value="sequenceDiagram">Séquence (Sequence)</option>
+                            <option value="erDiagram">Base de données (ERD)</option>
+                            <option value="classDiagram">Classes C# (Class Diagram)</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Décrivez votre architecture</label>
+                        <div class="mb-3">
+                            <small class="text-muted d-block mb-1">Essayer un exemple rapide :</small>
+                            <div class="d-flex flex-wrap gap-1">
+                                @foreach (var example in examples)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill"
+                                            @onclick="() => LoadExample(example)">
+                                        @example.Label
+                                    </button>
+                                }
+                            </div>
+                        </div>
+
+                        <textarea class="form-control" rows="4" @bind="request.Prompt"
+                                  placeholder="Ex: Un processus de commande e-commerce avec vérification de stock, paiement Stripe et envoi d'email..."></textarea>
+                    </div>
+
+                    <button class="btn btn-primary w-100" @onclick="GenerateDiagram" disabled="@isLoading">
+                        @if (isLoading)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                            <span>Génération en cours...</span>
+                        }
+                        else
+                        {
+                            <span>Générer le diagramme</span>
+                        }
+                    </button>
+
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="alert alert-danger mt-3">@errorMessage</div>
+                    }
+
+                    <hr class="my-4" />
+
+                    <div class="mb-2 d-flex justify-content-between align-items-center">
+                        <label class="form-label fw-bold mb-0">Code Mermaid (Éditable en direct)</label>
+                        <button class="btn btn-sm btn-outline-secondary" @onclick="RenderCurrentCode">Actualiser le rendu</button>
+                    </div>
+                    <textarea class="form-control font-monospace bg-light" rows="10"
+                              @bind="mermaidCode" @bind:event="oninput" @onkeyup="RenderCurrentCode"></textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- Colonne Droite : Rendu Visuel -->
+        <div class="col-md-7">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <span class="fw-bold">Aperçu Visuel</span>
+            
+                    @if (!string.IsNullOrWhiteSpace(mermaidCode))
+                    {
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" @onclick="ExportSvg" title="Format vectoriel">
+                                Exporter SVG
+                            </button>
+                            <button class="btn btn-outline-success" @onclick="ExportPng" title="Image haute résolution">
+                                Exporter PNG
+                            </button>
+                        </div>
+                    }
+                </div>
+
+                <div class="card-body d-flex justify-content-center align-items-center overflow-auto" style="min-height: 500px;">
+                    @if (string.IsNullOrWhiteSpace(mermaidCode))
+                    {
+                        <p class="text-muted">Votre diagramme apparaîtra ici...</p>
+                    }
+                    <div id="mermaid-container" class="w-100 text-center"></div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+@code {
+    private DiagramRequest request = new();
+    private string mermaidCode = string.Empty;
+    private bool isLoading = false;
+    private string? errorMessage;
+    private record DiagramExample(string Label, string DiagramType, string Prompt);
+
+    private async Task GenerateDiagram()
+    {
+        if (string.IsNullOrWhiteSpace(request.Prompt)) return;
+
+        isLoading = true;
+        errorMessage = null;
+
+        var result = await DiagramService.GenerateDiagramAsync(request);
+
+        if (result.Success)
+        {
+            mermaidCode = result.MermaidCode;
+            StateHasChanged(); // Force Blazor à mettre à jour le DOM d'abord
+            await RenderCurrentCode();
+        }
+        else
+        {
+            errorMessage = result.ErrorMessage;
+        }
+
+        isLoading = false;
+    }
+
+
+    private async Task RenderCurrentCode()
+    {
+        if (!string.IsNullOrWhiteSpace(mermaidCode))
+        {
+            await JS.InvokeVoidAsync("renderMermaid", "mermaid-container", mermaidCode);
+        }
+    }
+
+    private async Task ExportSvg()
+    {
+        var fileName = $"diagramme-{request.DiagramType}-{DateTime.Now:yyyyMMdd-HHmm}.svg";
+        await JS.InvokeVoidAsync("downloadSvg", "mermaid-container", fileName);
+    }
+
+    private async Task ExportPng()
+    {
+        var fileName = $"diagramme-{request.DiagramType}-{DateTime.Now:yyyyMMdd-HHmm}.png";
+        await JS.InvokeVoidAsync("downloadPng", "mermaid-container", fileName);
+    }
+
+    private readonly List<DiagramExample> examples = new()
+{
+    new("Flux E-commerce", "flowchart", "Un processus de commande e-commerce avec vérification du stock, paiement par carte bancaire, gestion d'échec de paiement et expédition du colis."),
+    new("Auth OAuth2 / JWT", "sequenceDiagram", "Une séquence d'authentification entre un utilisateur, une application Blazor, un serveur d'identité OAuth2 et une API sécurisée avec jeton JWT."),
+    new("BDD Réservation", "erDiagram", "Une base de données pour un système de réservation d'hôtel avec Clients, Chambres, Réservations et Paiements."),
+    new("Architecture Clean", "classDiagram", "Les classes principales d'une architecture Clean en C# : un contrôleur API, une interface de service, une implémentation de service, un repository et une entité Produit.")
+};
+
+    private async Task LoadExample(DiagramExample example)
+    {
+        request.DiagramType = example.DiagramType;
+        request.Prompt = example.Prompt;
+        await GenerateDiagram();
+    }
+}

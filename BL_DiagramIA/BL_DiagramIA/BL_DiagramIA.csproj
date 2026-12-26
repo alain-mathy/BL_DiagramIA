@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\BL_DiagramIA.Shared\BL_DiagramIA.Shared.csproj" />
     <ProjectReference Include="..\BL_DiagramIA.Client\BL_DiagramIA.Client.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.16" />
   </ItemGroup>
